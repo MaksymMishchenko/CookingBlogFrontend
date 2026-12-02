@@ -6,7 +6,7 @@ import { DatePipe } from '@angular/common';
 import { AuthService } from '../shared/services/auth/auth.service';
 import { CommentsComponent } from '../shared/components/comments/components/comments/comments.component';
 import { UI_ERROR_MESSAGES } from '../core/constants/ui-messages.constants';
-import { Meta, Title } from '@angular/platform-browser';
+import { SeoService } from '../shared/services/seo/seo.service';
 
 @Component({
   selector: 'app-post-page',
@@ -19,14 +19,8 @@ export class PostPageComponent {
   private postsService = inject(PublicPostsService);
   private authService = inject(AuthService);
 
-  private titleService = inject(Title);
-  private metaService = inject(Meta);
-  private destroyRef = inject(DestroyRef);
-
-  private readonly siteName = 'CookingBlog';
-  private readonly defaultTitle = 'CookingBlog — Delicious Recipes & Culinary Tips';
-  private readonly defaultDescription = 'Explore easy recipes, cooking tips, and culinary inspiration on CookingBlog.';
-  private readonly postFallbackDescription = 'Read this recipe and cooking guide on CookingBlog.';
+  private readonly seoService = inject(SeoService);
+  private destroyRef = inject(DestroyRef); 
 
   userId = this.authService.userIdSignal;
 
@@ -83,39 +77,21 @@ export class PostPageComponent {
   constructor() {
     effect(() => {
       const p = this.post();
-      if (p) {
-        this.commentCount.set(p.commentCount);
-
-        const baseTitle = p.metaTitle?.trim() || p.title;
-        const pageTitle = this.formatPageTitle(baseTitle);
-        const description = p.metaDescription?.trim() || this.postFallbackDescription;
-
-        this.titleService.setTitle(pageTitle);
-        this.metaService.updateTag({ name: 'description', content: description });
+      if (!p) {
+        return;
       }
+
+      this.commentCount.set(p.commentCount);
+
+      this.seoService.updatePageSeo({
+        title: p.metaTitle?.trim() || p.title,
+        description: p.metaDescription?.trim()
+      });
     }, { allowSignalWrites: true });
 
     this.destroyRef.onDestroy(() => {
-      this.titleService.setTitle(this.defaultTitle);
-      this.metaService.updateTag({ name: 'description', content: this.defaultDescription });
+      this.seoService.resetToDefault();
     });
-  }
-
-  private formatPageTitle(rawTitle: string): string {
-    const clean = rawTitle.trim();
-    if (!clean) {
-      return this.siteName;
-    }
-
-    const dashSuffix = ` - ${this.siteName}`;
-    const pipeSuffix = ` | ${this.siteName}`;
-    const lower = clean.toLowerCase();
-
-    if (lower.endsWith(dashSuffix.toLowerCase()) || lower.endsWith(pipeSuffix.toLowerCase())) {
-      return clean;
-    }
-
-    return `${clean}${dashSuffix}`;
   }
 
   loadPost(): void {
